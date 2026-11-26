@@ -1,0 +1,666 @@
+'use strict';
+
+/* =====================================================================
+   DARTS MATCH, hart van de app
+   Best of 5 legs, 501, dubbel uit. Alles wordt bewaard in localStorage.
+   ===================================================================== */
+
+/* ==== LOGIC START ==== */
+const START_SCORE = 501;
+const LEGS_TO_WIN = 3;
+// Scores die met 3 pijlen niet gegooid kunnen worden
+const IMPOSSIBLE = new Set([163, 166, 169, 172, 173, 175, 176, 178, 179]);
+
+// Pijlen in volgorde van voorkeur (voor de checkout-suggestie)
+const ANY = [];
+const FIN = [];
+(function buildDarts() {
+  const seen = new Set();
+  const add = (l, v) => { if (!seen.has(v)) { seen.add(v); ANY.push({ l: String(l), v }); } };
+  for (let n = 20; n >= 15; n--) add('T' + n, 3 * n);
+  add('Bull', 50);
+  for (let n = 20; n >= 1; n--) add(n, n);
+  add(25, 25);
+  for (let n = 14; n >= 1; n--) add('T' + n, 3 * n);
+  for (let n = 20; n >= 1; n--) add('D' + n, 2 * n);
+  [20, 16, 8, 18, 14, 12, 10, 6, 4, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1]
+    .forEach((n) => FIN.push({ l: 'D' + n, v: 2 * n }));
+  FIN.push({ l: 'Bull', v: 50 });
+})();
+
+function findRoute(n, k) {
+  if (k === 1) {
+    const d = FIN.find((x) => x.v === n);
+    return d ? [d.l] : null;
+  }
+  for (const d of ANY) {
+    if (n - d.v < 2) continue;
+    const r = findRoute(n - d.v, k - 1);
+    if (r) return [d.l, ...r];
+  }
+  return null;
+}
+
+// MIN[n] = minimaal aantal pijlen om n uit te gooien (op een dubbel). Niet aanwezig = niet uit te gooien.
+const MIN = {};
+const ROUTE = {};
+for (let n = 2; n <= 170; n++) {
+  for (let k = 1; k <= 3; k++) {
+    const r = findRoute(n, k);
+    if (r) { MIN[n] = k; ROUTE[n] = r; break; }
+  }
+}
+
+function checkScore(sc) {
+  if (!Number.isInteger(sc) || sc < 0) return 'Ongeldige score';
+  if (sc > 180) return 'Maximaal 180 per beurt';
+  if (IMPOSSIBLE.has(sc)) return sc + ' kan niet met 3 pijlen';
+  return null;
+}
+
+/**
+ * Speelt een leg opnieuw af vanaf 501.
+ * leg = { starter: 0|1, t: [[scores A], [scores B]], co: {p, idx, before, darts} | null }
+ * Zo klopt alles altijd, ook na het aanpassen van een eerdere worp.
+ */
+function legState(leg) {
+  const rem = [START_SCORE, START_SCORE];
+  const log = [[], []];
+  let fin = null;
+  const s = leg.starter;
+  const order = [s, 1 - s];
+  const rounds = Math.max(leg.t[0].length, leg.t[1].length);
+
+  outer:
+  for (let r = 0; r < rounds; r++) {
+    for (const p of order) {
+      if (r >= leg.t[p].length) break outer;
+      const score = leg.t[p][r];
+      const before = rem[p];
+      const after = before - score;
+      let bust = false;
+      if (after < 0 || after === 1) bust = true;
+      else if (after === 0 && !MIN[before]) bust = true;
+      if (!bust) rem[p] = after;
+      log[p].push({ score, before, after: bust ? before : after, bust });
+      if (!bust && after === 0) { fin = { player: p, idx: r, before }; break outer; }
+    }
+  }
+  const counts = [log[0].length, log[1].length];
+  const next = fin ? null : (counts[s] <= counts[1 - s] ? s : 1 - s);
+  return { rem, log, fin, next, counts };
+}
+
+// Aantal gegooide pijlen van een speler in een leg
+function legDarts(leg, st, p) {
+  const n = st.log[p].length;
+  if (!n) return 0;
+  if (st.fin && st.fin.player === p) return (n - 1) * 3 + (leg.co ? leg.co.darts : 3);
+  return n * 3;
+}
+
+function wins(m) {
+  const w = [0, 0];
+  for (const leg of m.legs) {
+    const st = legState(leg);
+    if (st.fin) w[st.fin.player]++;
+  }
+  return w;
+}
+/* ==== LOGIC END ==== */
+
+
+/* ---------- Hulpjes ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+
+/* ---------- Opslag ---------- */
+const STORE_KEY = 'darts.match.v1';
+
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (s && s.match && Array.isArray(s.match.teams) && s.match.teams.length === 2 &&
+        Array.isArray(s.match.legs) && s.match.legs.length &&
+        s.match.legs.every((l) => l && Array.isArray(l.t) && l.t.length === 2)) {
+      return s;
+    }
+  } catch (e) { /* negeren */ }
+  return { screen: 'setup', match: null };
+}
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* negeren */ }
+}
+
+const state = loadState();
+let teams = [];
+const main = { val: '' };
+const ui = { sheet: null, edit: null, darts: null };
+let prevRem = [null, null];
+let toastTimer = null;
+
+const curLeg = () => state.match.legs[state.match.legs.length - 1];
+
+/* ---------- Schermen ---------- */
+function show(screen) {
+  state.screen = screen;
+  for (const id of ['setup', 'game', 'summary']) $('#' + id).classList.toggle('hidden', id !== screen);
+  if (screen === 'setup') refreshSelects();
+  if (screen === 'game') { prevRem = [null, null]; updateGame(); playersEnter(); requestWake(); }
+  if (screen === 'summary') renderSummary();
+  save();
+}
+
+function playersEnter() {
+  const el = $('#players');
+  el.classList.remove('enter');
+  void el.offsetWidth;
+  el.classList.add('enter');
+  setTimeout(() => el.classList.remove('enter'), 600);
+}
+
+/* ---------- Setup ---------- */
+async function loadTeams() {
+  try {
+    const r = await fetch('json/teams.json', { cache: 'no-cache' });
+    const d = await r.json();
+    teams = (Array.isArray(d) ? d : d.teams) || [];
+  } catch (e) {
+    teams = [];
+  }
+  if (!teams.length) $('#setupNote').textContent = 'Geen ploegen gevonden in json/teams.json';
+}
+
+function optionsHTML(sel, other) {
+  return '<option value="" disabled ' + (sel ? '' : 'selected') + '>Kies een ploeg</option>' +
+    teams.map((t) =>
+      `<option value="${esc(t)}"${t === sel ? ' selected' : ''}${t === other ? ' disabled' : ''}>${esc(t)}</option>`
+    ).join('');
+}
+
+function refreshSelects() {
+  const selA = $('#selA'), selB = $('#selB');
+  const a = selA.value, b = selB.value;
+  selA.innerHTML = optionsHTML(a, b);
+  selB.innerHTML = optionsHTML(b, a);
+  selA.classList.toggle('has-value', !!selA.value);
+  selB.classList.toggle('has-value', !!selB.value);
+  $('#btnStart').disabled = !(selA.value && selB.value);
+}
+
+function newLeg(starter) { return { starter, t: [[], []], co: null }; }
+
+function startMatch() {
+  const a = $('#selA').value, b = $('#selB').value;
+  if (!a || !b || a === b) return;
+  state.match = { teams: [a, b], legs: [newLeg(0)] };
+  main.val = '';
+  setVal(main, '');
+  show('game');
+}
+
+/* ---------- Invoer ---------- */
+function setVal(ctx, v) {
+  ctx.val = v;
+  const el = ctx === main ? $('#entryVal') : ctx.el;
+  el.textContent = v === '' ? '0' : v;
+  el.classList.toggle('empty', v === '');
+}
+
+function press(ctx, action, k) {
+  if (action === 'del') setVal(ctx, ctx.val.slice(0, -1));
+  else if (action === 'key' && ctx.val.length < 3) setVal(ctx, ctx.val === '0' ? k : ctx.val + k);
+}
+
+function shake(el) {
+  if (!el) return;
+  el.classList.remove('shake');
+  void el.offsetWidth;
+  el.classList.add('shake');
+}
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function submitMain() {
+  const leg = curLeg();
+  const st = legState(leg);
+  if (st.fin) return;
+  if (main.val === '') { shake($('#entry')); return; }
+  const sc = parseInt(main.val, 10);
+  const err = checkScore(sc);
+  if (err) { toast(err); shake($('#entry')); return; }
+  const p = st.next;
+  setVal(main, '');
+  commit(leg, () => { leg.t[p].push(sc); }, { watch: { p, i: 'last' }, matchEnd: true });
+}
+
+/**
+ * Past een leg aan, herberekent alles en vraagt bij een checkout het aantal pijlen
+ * (alleen als dat meer dan 1 mogelijkheid heeft).
+ */
+function commit(leg, mutate, opts = {}) {
+  const snap = JSON.parse(JSON.stringify(leg));
+  mutate();
+  const st = legState(leg);
+  // Worpen na het einde van de leg (kan na een bewerking) vallen weg
+  leg.t[0].length = st.counts[0];
+  leg.t[1].length = st.counts[1];
+
+  const finish = () => afterCommit(leg, opts);
+
+  if (!st.fin) { leg.co = null; return finish(); }
+
+  const { player: p, idx, before } = st.fin;
+  const min = MIN[before];
+  const keep = leg.co && leg.co.p === p && leg.co.idx === idx &&
+               leg.co.before === before && leg.co.darts >= min;
+  if (keep) return finish();
+
+  if (min === 3) {
+    leg.co = { p, idx, before, darts: 3 };
+    return finish();
+  }
+
+  askDarts(state.match.teams[p], before, min,
+    (d) => { leg.co = { p, idx, before, darts: d }; finish(); },
+    () => {
+      leg.t = snap.t;
+      leg.co = snap.co;
+      save(); updateGame();
+      if (ui.sheet) fillSheet();
+    });
+}
+
+function afterCommit(leg, opts) {
+  save();
+  updateGame();
+  if (ui.sheet) fillSheet();
+  const st = legState(leg);
+
+  if (opts.watch) {
+    const arr = st.log[opts.watch.p];
+    const x = arr[opts.watch.i === 'last' ? arr.length - 1 : opts.watch.i];
+    if (x && x.bust) toast('Bust: deze worp telt niet mee');
+  }
+
+  const matchOver = () => wins(state.match).some((x) => x >= LEGS_TO_WIN);
+  if (opts.matchEnd && st.fin && matchOver()) {
+    setTimeout(() => {
+      if (state.screen === 'game' && matchOver() && legState(curLeg()).fin) show('summary');
+    }, 650);
+  }
+}
+
+function undo() {
+  const leg = curLeg();
+  const s = leg.starter, o = 1 - s;
+  const ns = leg.t[s].length, no = leg.t[o].length;
+  if (ns + no === 0) { toast('Nog geen worpen in deze leg'); return; }
+  const p = ns > no ? s : o;
+  leg.t[p].pop();
+  leg.co = null;
+  save();
+  updateGame();
+}
+
+function nextLeg() {
+  const m = state.match;
+  if (!legState(curLeg()).fin) return;
+  m.legs.push(newLeg(m.legs.length % 2));
+  setVal(main, '');
+  save();
+  updateGame();
+  playersEnter();
+}
+
+/* ---------- Spelscherm ---------- */
+function updateGame() {
+  const m = state.match;
+  if (!m) return;
+  const leg = curLeg();
+  const st = legState(leg);
+  const w = wins(m);
+  const over = w.some((x) => x >= LEGS_TO_WIN);
+
+  $('#legNo').textContent = 'Leg ' + m.legs.length;
+
+  for (const p of [0, 1]) {
+    const card = $('#p' + p);
+    card.classList.toggle('active', st.next === p);
+    card.classList.toggle('won', !!st.fin && st.fin.player === p);
+    $('.p-name', card).textContent = m.teams[p];
+    $('.badge', card).classList.toggle('hidden', leg.starter !== p);
+
+    const pips = $('.pips', card);
+    pips.setAttribute('aria-label', w[p] + ' gewonnen legs');
+    pips.innerHTML = Array.from({ length: LEGS_TO_WIN }, (_, i) => `<i class="${i < w[p] ? 'on' : ''}"></i>`).join('');
+
+    const r = st.rem[p];
+    const remEl = $('.p-rem', card);
+    remEl.textContent = r;
+    if (prevRem[p] !== r) {
+      if (prevRem[p] !== null) {
+        remEl.classList.remove('pop');
+        void remEl.offsetWidth;
+        remEl.classList.add('pop');
+      }
+      prevRem[p] = r;
+    }
+
+    const lg = st.log[p];
+    const last = lg.length ? lg[lg.length - 1] : null;
+    const darts = legDarts(leg, st, p);
+    const avg = darts ? ((START_SCORE - r) / darts * 3).toFixed(1) : null;
+    $('.p-side', card).innerHTML =
+      `<span>Laatst <b${last && last.bust ? ' class="bust"' : ''}>${last ? (last.bust ? 'Bust' : last.score) : '-'}</b></span>` +
+      `<span>Gem. <b>${avg ?? '-'}</b></span>`;
+
+    $('.p-hint', card).textContent = (!st.fin && r <= 170 && ROUTE[r]) ? ROUTE[r].join('  ') : '';
+  }
+
+  // Toetsenbord of "volgende leg"
+  $('#inputPanel').classList.toggle('hidden', !!st.fin);
+  $('#donePanel').classList.toggle('hidden', !st.fin);
+
+  if (st.next !== null) {
+    const entry = $('#entry');
+    entry.classList.remove('t0', 't1');
+    entry.classList.add('t' + st.next);
+    $('#entryLabel').textContent = m.teams[st.next];
+  }
+
+  if (st.fin) {
+    const p = st.fin.player;
+    const dp = $('#donePanel');
+    dp.classList.remove('t0', 't1');
+    dp.classList.add('t' + p);
+    $('#doneText').innerHTML =
+      `Leg ${m.legs.length} is voor <b>${esc(m.teams[p])}</b>` +
+      `<span>Checkout ${st.fin.before} met ${leg.co ? leg.co.darts : 3} ${leg.co && leg.co.darts === 1 ? 'pijl' : 'pijlen'}</span>`;
+    const btn = $('#doneBtn');
+    btn.dataset.action = over ? 'tosummary' : 'nextleg';
+    btn.textContent = over ? 'Naar overzicht' : 'Volgende leg';
+  }
+}
+
+/* ---------- Lagen (sheets en dialogen) ---------- */
+function openLayer(kind, html, { center = false, dismiss = true } = {}) {
+  const el = document.createElement('div');
+  el.className = 'layer' + (center ? ' center' : '');
+  el.dataset.kind = kind;
+  if (dismiss) el.dataset.dismiss = '1';
+  el.innerHTML = `<div class="panel">${html}</div>`;
+  $('#layers').appendChild(el);
+  return el;
+}
+
+function closeLayer(el) {
+  if (!el || !el.isConnected) return;
+  if (ui.sheet && ui.sheet.layer === el) ui.sheet = null;
+  if (ui.edit && ui.edit.layer === el) ui.edit = null;
+  if (ui.darts && ui.darts.layer === el) ui.darts = null;
+  el.classList.add('out');
+  setTimeout(() => el.remove(), 150);
+}
+
+function closeAllLayers() {
+  ui.sheet = ui.edit = ui.darts = null;
+  $('#layers').innerHTML = '';
+}
+
+function keypadHTML() {
+  const k = (n) => `<button data-action="key" data-k="${n}">${n}</button>`;
+  return '<div class="keypad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k).join('') +
+    '<button class="del" data-action="del" aria-label="Wis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1Z"/><path d="m17 9-6 6M11 9l6 6"/></svg></button>' +
+    k(0) +
+    '<button class="ok" data-action="ok" aria-label="Bevestig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 5 5L20 7"/></svg></button>' +
+    '</div>';
+}
+
+/* Aantal pijlen bij checkout */
+function askDarts(name, before, min, onPick, onCancel) {
+  let opts = '';
+  for (let d = min; d <= 3; d++) {
+    opts += `<button class="opt" data-action="darts" data-d="${d}">${d}<small>${d === 1 ? 'pijl' : 'pijlen'}</small></button>`;
+  }
+  const layer = openLayer('darts',
+    `<h2>Checkout ${before}</h2>
+     <p class="sub">Hoeveel pijlen had ${esc(name)} nodig?</p>
+     <div class="opts">${opts}</div>
+     <button class="text-btn" data-action="dartscancel">Annuleer worp</button>`,
+    { center: true, dismiss: false });
+  ui.darts = { layer, onPick, onCancel };
+}
+
+/* Alle worpen van een ploeg in deze leg */
+function sheetHTML(p) {
+  const m = state.match;
+  const leg = curLeg();
+  const st = legState(leg);
+  const log = st.log[p];
+
+  const rows = log.map((x, i) => {
+    const isCo = st.fin && st.fin.player === p && st.fin.idx === i;
+    const sc = x.bust ? `<s>${x.score}</s>Bust` : String(x.score);
+    const rs = isCo
+      ? `0<small>${leg.co ? leg.co.darts : 3} ${leg.co && leg.co.darts === 1 ? 'pijl' : 'pijlen'}</small>`
+      : String(x.after);
+    return `<button class="h-row" data-action="edit" data-p="${p}" data-i="${i}">
+      <span class="idx">${i + 1}</span>
+      <span class="sc${x.bust ? ' bust' : ''}">${sc}</span>
+      <span class="rs">${rs}</span>
+      ${ICON_EDIT}
+    </button>`;
+  }).join('');
+
+  return `
+    <div class="sheet-h t${p}">
+      <b>${esc(m.teams[p])}</b>
+      <span class="muted">Leg ${m.legs.length}</span>
+      <button class="icon-btn" data-action="closelayer" aria-label="Sluiten">${ICON_X}</button>
+    </div>
+    ${log.length ? `
+      <div class="h-head"><span>#</span><span>Score</span><span>Rest</span><span></span></div>
+      <div class="h-list">${rows}</div>
+      <p class="h-tip">Tik op een worp om de score aan te passen</p>`
+      : '<div class="h-empty">Nog geen worpen in deze leg</div>'}
+  `;
+}
+
+function openHistory(p) {
+  const layer = openLayer('sheet', '');
+  ui.sheet = { layer, p };
+  fillSheet();
+}
+
+function fillSheet() {
+  const s = ui.sheet;
+  if (!s) return;
+  const panel = $('.panel', s.layer);
+  const old = $('.h-list', panel);
+  const top = old ? old.scrollTop : 0;
+  panel.innerHTML = sheetHTML(s.p);
+  const nl = $('.h-list', panel);
+  if (nl) nl.scrollTop = top;
+}
+
+/* Een worp aanpassen */
+function openEdit(p, i) {
+  const m = state.match;
+  const st = legState(curLeg());
+  const x = st.log[p][i];
+  if (!x) return;
+  const layer = openLayer('edit', `
+    <div class="sheet-h t${p}">
+      <b>Worp ${i + 1}</b>
+      <span class="muted">${esc(m.teams[p])}, was ${x.score}</span>
+      <button class="icon-btn" data-action="closelayer" aria-label="Sluiten">${ICON_X}</button>
+    </div>
+    <div class="entry t${p}" id="editEntry">
+      <span class="entry-label">Nieuwe score</span>
+      <span class="entry-val empty" id="editVal">0</span>
+    </div>
+    ${keypadHTML()}
+  `);
+  ui.edit = { layer, p, i, val: '', el: $('#editVal', layer) };
+}
+
+function submitEdit() {
+  const e = ui.edit;
+  if (!e) return;
+  if (e.val === '') { shake($('#editEntry')); return; }
+  const sc = parseInt(e.val, 10);
+  const err = checkScore(sc);
+  if (err) { toast(err); shake($('#editEntry')); return; }
+  const { p, i, layer } = e;
+  const leg = curLeg();
+  closeLayer(layer);
+  commit(leg, () => { leg.t[p][i] = sc; }, { watch: { p, i } });
+}
+
+/* Reset */
+function confirmReset() {
+  openLayer('confirm', `
+    <h2>Match resetten?</h2>
+    <p class="sub">Alle scores van deze match gaan verloren. Je gaat terug naar het kiezen van de ploegen.</p>
+    <div class="btn-row">
+      <button class="btn secondary" data-action="closelayer">Annuleer</button>
+      <button class="btn danger" data-action="doreset">Reset</button>
+    </div>`, { center: true });
+}
+
+function doReset() {
+  closeAllLayers();
+  state.match = null;
+  $('#selA').value = '';
+  $('#selB').value = '';
+  main.val = '';
+  show('setup');
+}
+
+/* ---------- Overzicht ---------- */
+function renderSummary() {
+  const m = state.match;
+  const w = wins(m);
+  const over = w.some((x) => x >= LEGS_TO_WIN);
+  const winner = over ? (w[0] > w[1] ? 0 : 1) : null;
+
+  const side = (p) => `
+    <div class="side t${p}">
+      <div class="nm">${esc(m.teams[p])}</div>
+      <div class="big">${w[p]}</div>
+      ${winner === p ? '<span class="badge">Winnaar</span>' : ''}
+    </div>`;
+
+  let html = `<div class="hero">${side(0)}<div class="dash">-</div>${side(1)}</div>`;
+
+  m.legs.forEach((leg, i) => {
+    const st = legState(leg);
+    if (!st.fin) return;
+    const rows = [0, 1].map((p) => `
+      <div class="leg-r t${p}${st.fin.player === p ? ' win' : ''}">
+        <span class="n">${esc(m.teams[p])}</span>
+        <span class="v">${st.rem[p]}</span>
+        <span class="d">${legDarts(leg, st, p)}</span>
+      </div>`).join('');
+    html += `
+      <div class="leg">
+        <div class="leg-h">
+          <span class="ttl">Leg ${i + 1}<span>start: ${esc(m.teams[leg.starter])}</span></span>
+          <span class="num">Score</span>
+          <span class="num">Pijlen</span>
+        </div>
+        ${rows}
+      </div>`;
+  });
+
+  $('#sumScroll').innerHTML = html;
+  $('#sumScroll').scrollTop = 0;
+}
+
+/* ---------- Scherm aan houden tijdens de match ---------- */
+let wake = null;
+async function requestWake() {
+  try {
+    if ('wakeLock' in navigator && !wake) {
+      wake = await navigator.wakeLock.request('screen');
+      wake.addEventListener('release', () => { wake = null; });
+    }
+  } catch (e) { /* niet ondersteund of geweigerd */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.screen === 'game') requestWake();
+});
+
+/* ---------- Events ---------- */
+document.addEventListener('click', (e) => {
+  // Klik op de donkere achtergrond sluit een sheet/dialoog
+  if (e.target.classList && e.target.classList.contains('layer')) {
+    if (e.target.dataset.dismiss) closeLayer(e.target);
+    return;
+  }
+
+  const b = e.target.closest('[data-action]');
+  if (!b) return;
+  const a = b.dataset.action;
+  const layer = b.closest('.layer');
+
+  switch (a) {
+    case 'key':
+    case 'del':
+    case 'ok': {
+      const inEdit = layer && layer.dataset.kind === 'edit' && ui.edit;
+      if (a === 'ok') { inEdit ? submitEdit() : submitMain(); }
+      else press(inEdit ? ui.edit : main, a, b.dataset.k);
+      break;
+    }
+    case 'start': startMatch(); break;
+    case 'undo': undo(); break;
+    case 'reset':
+    case 'newmatch': confirmReset(); break;
+    case 'doreset': doReset(); break;
+    case 'history': openHistory(+b.dataset.p); break;
+    case 'edit': openEdit(+b.dataset.p, +b.dataset.i); break;
+    case 'closelayer': closeLayer(layer); break;
+    case 'nextleg': nextLeg(); break;
+    case 'tosummary': show('summary'); break;
+    case 'back': show('game'); break;
+    case 'darts': {
+      const u = ui.darts;
+      if (!u) break;
+      closeLayer(u.layer);
+      u.onPick(+b.dataset.d);
+      break;
+    }
+    case 'dartscancel': {
+      const u = ui.darts;
+      if (!u) break;
+      closeLayer(u.layer);
+      u.onCancel();
+      break;
+    }
+  }
+});
+
+$('#selA').addEventListener('change', refreshSelects);
+$('#selB').addEventListener('change', refreshSelects);
+
+/* ---------- Start ---------- */
+async function init() {
+  await loadTeams();
+  if (state.match && (state.screen === 'game' || state.screen === 'summary')) show(state.screen);
+  else { state.match = null; show('setup'); }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* alleen via https of localhost */ });
+  }
+}
+init();
