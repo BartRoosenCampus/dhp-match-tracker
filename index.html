@@ -24,17 +24,56 @@
       <img class="logo" src="img/logo.svg" alt="" width="88" height="88">
 
       <label class="pick t0">
-        <span class="pick-label">Ploeg A <small>begint leg 1, 3 en 5</small></span>
+        <span class="pick-label">Ploeg A</span>
         <select id="selA" aria-label="Ploeg A"></select>
       </label>
 
       <label class="pick t1">
-        <span class="pick-label">Ploeg B <small>begint leg 2 en 4</small></span>
+        <span class="pick-label">Ploeg B</span>
         <select id="selB" aria-label="Ploeg B"></select>
       </label>
 
-      <button id="btnStart" class="btn primary" data-action="start" disabled>Start match</button>
+      <button id="btnStart" class="btn primary" data-action="tostarter" disabled>Verder</button>
       <p class="note" id="setupNote">Best of 5, 501, dubbel uit</p>
+    </div>
+  </section>
+
+  <!-- Wie begint? -->
+  <section id="starter" class="screen hidden">
+    <header class="topbar">
+      <button class="icon-btn" data-action="backsetup" aria-label="Terug naar ploegen kiezen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+      </button>
+    </header>
+
+    <div class="setup-wrap">
+      <div class="step-head">
+        <h1>Wie begint?</h1>
+        <p>Kies de ploeg die leg 1 mag starten</p>
+      </div>
+
+      <button class="starter-opt t0" data-action="pickstarter" data-p="0" aria-pressed="false">
+        <span class="so-text">
+          <span class="so-tag">Ploeg A</span>
+          <span class="so-name" id="soName0"></span>
+        </span>
+        <span class="so-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 5 5L20 7"/></svg>
+        </span>
+      </button>
+
+      <button class="starter-opt t1" data-action="pickstarter" data-p="1" aria-pressed="false">
+        <span class="so-text">
+          <span class="so-tag">Ploeg B</span>
+          <span class="so-name" id="soName1"></span>
+        </span>
+        <span class="so-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 5 5L20 7"/></svg>
+        </span>
+      </button>
+
+      <p class="note" id="starterNote"></p>
+      <button id="btnBegin" class="btn primary" data-action="start" disabled>Start match</button>
     </div>
   </section>
 

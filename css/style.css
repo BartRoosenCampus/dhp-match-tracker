@@ -110,6 +110,46 @@ select:focus { outline: none; border-color: var(--c); box-shadow: 0 0 0 4px rgba
 
 .note { text-align: center; color: var(--muted); font-size: 14px; margin: 0; }
 
+/* ---------- Wie begint? ---------- */
+#starter { justify-content: flex-start; }
+#starter .setup-wrap { flex: 1; justify-content: center; padding-bottom: 48px; }
+.step-head { text-align: center; margin-bottom: 4px; }
+.step-head h1 { margin: 0 0 6px; font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
+.step-head p { margin: 0; color: var(--muted); font-size: 16px; }
+
+.starter-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%;
+  min-height: 96px;
+  padding: 16px 18px;
+  text-align: left;
+  border: 2px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  transition: transform .12s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+.starter-opt:active { transform: scale(.985); }
+.starter-opt .so-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.starter-opt .so-tag { color: var(--muted); font-size: 13px; font-weight: 600; }
+.starter-opt .so-name { color: var(--c); font-size: 22px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.starter-opt .so-check {
+  flex: none;
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--surface3);
+  color: transparent;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.starter-opt .so-check svg { width: 18px; height: 18px; }
+.starter-opt.selected {
+  border-color: var(--c);
+  background: rgba(var(--cr), .14);
+  box-shadow: 0 0 0 4px rgba(var(--cr), .14), 0 10px 30px -12px var(--c);
+}
+.starter-opt.selected .so-check { background: var(--c); border-color: var(--c); color: #0b0f17; transform: scale(1.05); }
+.starter-opt.selected .so-tag { color: var(--text); }
+
 /* ---------- Spel ---------- */
 .topbar { display: flex; align-items: center; gap: 8px; height: 40px; flex: none; }
 .legno { font-weight: 700; font-size: 16px; color: var(--muted); padding-left: 4px; }

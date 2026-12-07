@@ -3,6 +3,7 @@
 /* =====================================================================
    DARTS MATCH, hart van de app
    Best of 5 legs, 501, dubbel uit. Alles wordt bewaard in localStorage.
+   Flow: ploegen kiezen -> wie begint? -> match. De startende ploeg wisselt elke leg.
    ===================================================================== */
 
 /* ==== LOGIC START ==== */
@@ -127,8 +128,13 @@ function loadState() {
         s.match.legs.every((l) => l && Array.isArray(l.t) && l.t.length === 2)) {
       return s;
     }
+    if (s && s.screen === 'starter' && !s.match && s.draft &&
+        Array.isArray(s.draft.teams) && s.draft.teams.length === 2 &&
+        (s.draft.starter === null || s.draft.starter === 0 || s.draft.starter === 1)) {
+      return { screen: 'starter', match: null, draft: s.draft };
+    }
   } catch (e) { /* negeren */ }
-  return { screen: 'setup', match: null };
+  return { screen: 'setup', match: null, draft: null };
 }
 function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* negeren */ }
@@ -146,8 +152,9 @@ const curLeg = () => state.match.legs[state.match.legs.length - 1];
 /* ---------- Schermen ---------- */
 function show(screen) {
   state.screen = screen;
-  for (const id of ['setup', 'game', 'summary']) $('#' + id).classList.toggle('hidden', id !== screen);
+  for (const id of ['setup', 'starter', 'game', 'summary']) $('#' + id).classList.toggle('hidden', id !== screen);
   if (screen === 'setup') refreshSelects();
+  if (screen === 'starter') renderStarter();
   if (screen === 'game') { prevRem = [null, null]; updateGame(); playersEnter(); requestWake(); }
   if (screen === 'summary') renderSummary();
   save();
@@ -192,10 +199,56 @@ function refreshSelects() {
 
 function newLeg(starter) { return { starter, t: [[], []], co: null }; }
 
-function startMatch() {
+/* Stap 1 -> 2: ploegen vastleggen en naar "wie begint?" */
+function toStarter() {
   const a = $('#selA').value, b = $('#selB').value;
   if (!a || !b || a === b) return;
-  state.match = { teams: [a, b], legs: [newLeg(0)] };
+  const prev = state.draft;
+  const same = prev && prev.teams[0] === a && prev.teams[1] === b;
+  state.draft = { teams: [a, b], starter: same ? prev.starter : null };
+  show('starter');
+}
+
+/* Terug naar de ploegen, met de gekozen ploegen nog ingevuld */
+function backToSetup() {
+  const d = state.draft;
+  show('setup');
+  if (d) {
+    $('#selA').value = d.teams[0];
+    $('#selB').value = d.teams[1];
+    refreshSelects();
+  }
+}
+
+function pickStarter(p) {
+  if (!state.draft || (p !== 0 && p !== 1)) return;
+  state.draft.starter = p;
+  renderStarter();
+  save();
+}
+
+function renderStarter() {
+  const d = state.draft;
+  if (!d) return;
+  const s = d.starter;
+  for (const p of [0, 1]) {
+    $('#soName' + p).textContent = d.teams[p];
+    const btn = $('#starter .starter-opt.t' + p);
+    btn.classList.toggle('selected', s === p);
+    btn.setAttribute('aria-pressed', s === p ? 'true' : 'false');
+  }
+  $('#btnBegin').disabled = s === null;
+  $('#starterNote').textContent = s === null
+    ? 'Daarna wisselen de ploegen elke leg af'
+    : `${d.teams[s]} begint leg 1, 3 en 5. ${d.teams[1 - s]} begint leg 2 en 4.`;
+}
+
+/* Stap 2 -> match */
+function startMatch() {
+  const d = state.draft;
+  if (!d || (d.starter !== 0 && d.starter !== 1)) return;
+  state.match = { teams: d.teams.slice(), first: d.starter, legs: [newLeg(d.starter)] };
+  state.draft = null;
   main.val = '';
   setVal(main, '');
   show('game');
@@ -314,7 +367,7 @@ function undo() {
 function nextLeg() {
   const m = state.match;
   if (!legState(curLeg()).fin) return;
-  m.legs.push(newLeg(m.legs.length % 2));
+  m.legs.push(newLeg(((m.first || 0) + m.legs.length) % 2));
   setVal(main, '');
   save();
   updateGame();
@@ -540,6 +593,7 @@ function confirmReset() {
 function doReset() {
   closeAllLayers();
   state.match = null;
+  state.draft = null;
   $('#selA').value = '';
   $('#selB').value = '';
   main.val = '';
@@ -622,6 +676,9 @@ document.addEventListener('click', (e) => {
       else press(inEdit ? ui.edit : main, a, b.dataset.k);
       break;
     }
+    case 'tostarter': toStarter(); break;
+    case 'pickstarter': pickStarter(+b.dataset.p); break;
+    case 'backsetup': backToSetup(); break;
     case 'start': startMatch(); break;
     case 'undo': undo(); break;
     case 'reset':
@@ -656,8 +713,10 @@ $('#selB').addEventListener('change', refreshSelects);
 /* ---------- Start ---------- */
 async function init() {
   await loadTeams();
+  const draftOk = state.draft && state.draft.teams.every((t) => teams.includes(t));
   if (state.match && (state.screen === 'game' || state.screen === 'summary')) show(state.screen);
-  else { state.match = null; show('setup'); }
+  else if (state.screen === 'starter' && draftOk) show('starter');
+  else { state.match = null; state.draft = null; show('setup'); }
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* alleen via https of localhost */ });
