@@ -24,22 +24,47 @@ const FIN = [];
   add(25, 25);
   for (let n = 14; n >= 1; n--) add('T' + n, 3 * n);
   for (let n = 20; n >= 1; n--) add('D' + n, 2 * n);
-  [20, 16, 8, 18, 14, 12, 10, 6, 4, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1]
+  [20, 16, 18, 8, 10, 12, 14, 6, 4, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1]
     .forEach((n) => FIN.push({ l: 'D' + n, v: 2 * n }));
   FIN.push({ l: 'Bull', v: 50 });
 })();
 
-function findRoute(n, k) {
+// Voorkeur voor de laatste pijl: D20, D16, D18, D8 ... en pas als het echt niet anders kan D1, D3, ...
+const FIN_RANK = new Map(FIN.map((d, i) => [d.l, i]));
+
+// Kost van een pijl die NIET de laatste is: liefst T20..T18 of een enkel, T17-T15, T14 en lager en Bull zijn minder gewenst,
+// een dubbel als voorbereidende pijl is een noodoplossing.
+function setupCost(l) {
+  if (l[0] === 'D') return 100;
+  if (l === 'Bull') return 4;
+  if (l[0] === 'T') return +l.slice(1) >= 18 ? 0 : (+l.slice(1) >= 15 ? 2 : 3);
+  return 0;
+}
+
+/**
+ * Beste route om n uit te gooien met precies k pijlen, als { r: route, c: kost }.
+ * De eindpijl weegt het zwaarst (liefst D20, D16, D18), daarna een nette voorbereiding.
+ * Bij gelijke kost wint de eerste in ANY (T20, T19, ...).
+ */
+function bestRoute(n, k) {
   if (k === 1) {
     const d = FIN.find((x) => x.v === n);
-    return d ? [d.l] : null;
+    return d ? { r: [d.l], c: FIN_RANK.get(d.l) } : null;
   }
+  let best = null;
   for (const d of ANY) {
     if (n - d.v < 2) continue;
-    const r = findRoute(n - d.v, k - 1);
-    if (r) return [d.l, ...r];
+    const x = bestRoute(n - d.v, k - 1);
+    if (!x) continue;
+    const c = setupCost(d.l) + x.c;
+    if (!best || c < best.c) best = { r: [d.l, ...x.r], c };
   }
-  return null;
+  return best;
+}
+
+function findRoute(n, k) {
+  const x = bestRoute(n, k);
+  return x ? x.r : null;
 }
 
 // MIN[n] = minimaal aantal pijlen om n uit te gooien (op een dubbel). Niet aanwezig = niet uit te gooien.
@@ -100,6 +125,26 @@ function legDarts(leg, st, p) {
   return n * 3;
 }
 
+// 3-darts gemiddelde van een speler in een leg (null als er nog niet gegooid is)
+function legAvg(leg, st, p) {
+  const darts = legDarts(leg, st, p);
+  return darts ? (START_SCORE - st.rem[p]) / darts * 3 : null;
+}
+
+// 3-darts gemiddelde over alle afgewerkte legs van de match
+function matchAvg(m, p) {
+  let scored = 0, darts = 0;
+  for (const leg of m.legs) {
+    const st = legState(leg);
+    if (!st.fin) continue;
+    scored += START_SCORE - st.rem[p];
+    darts += legDarts(leg, st, p);
+  }
+  return darts ? scored / darts * 3 : null;
+}
+
+const fmtAvg = (a) => (a === null ? '-' : a.toFixed(1));
+
 function wins(m) {
   const w = [0, 0];
   for (const leg of m.legs) {
@@ -115,6 +160,7 @@ function wins(m) {
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const ICON_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
 const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 
 /* ---------- Opslag ---------- */
@@ -138,6 +184,45 @@ function loadState() {
 }
 function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* negeren */ }
+}
+
+/* Meest gegooide scores, over alle matchen heen */
+const FREQ_KEY = 'darts.freq.v1';
+const QUICK_MAX = 5;
+const QUICK_MIN_COUNT = 2;
+
+function loadFreq() {
+  try {
+    const f = JSON.parse(localStorage.getItem(FREQ_KEY));
+    if (f && typeof f === 'object' && !Array.isArray(f)) return f;
+  } catch (e) { /* negeren */ }
+  return {};
+}
+const freq = loadFreq();
+
+function bumpFreq(score, delta) {
+  const n = Math.max(0, (freq[score] || 0) + delta);
+  if (n) freq[score] = n; else delete freq[score];
+  try { localStorage.setItem(FREQ_KEY, JSON.stringify(freq)); } catch (e) { /* negeren */ }
+}
+
+// Top 5 meest gegooide scores, van laag naar hoog zodat de knoppen op een vaste plek blijven
+function quickScores() {
+  return Object.keys(freq)
+    .map((k) => ({ s: +k, n: freq[k] }))
+    .filter((x) => x.n >= QUICK_MIN_COUNT && !checkScore(x.s))
+    .sort((a, b) => b.n - a.n || b.s - a.s)
+    .slice(0, QUICK_MAX)
+    .map((x) => x.s)
+    .sort((a, b) => a - b);
+}
+
+function renderQuick() {
+  const el = $('#quick');
+  if (!el) return;
+  const q = quickScores();
+  el.classList.toggle('hidden', !q.length);
+  el.innerHTML = q.map((v) => `<button data-action="quick" data-s="${v}">${v}</button>`).join('');
 }
 
 const state = loadState();
@@ -287,12 +372,19 @@ function submitMain() {
   const st = legState(leg);
   if (st.fin) return;
   if (main.val === '') { shake($('#entry')); return; }
-  const sc = parseInt(main.val, 10);
+  submitScore(parseInt(main.val, 10));
+}
+
+// Eén score invoeren (getypt of via een snelknop)
+function submitScore(sc) {
+  const leg = curLeg();
+  const st = legState(leg);
+  if (st.fin) return;
   const err = checkScore(sc);
   if (err) { toast(err); shake($('#entry')); return; }
   const p = st.next;
   setVal(main, '');
-  commit(leg, () => { leg.t[p].push(sc); }, { watch: { p, i: 'last' }, matchEnd: true });
+  commit(leg, () => { leg.t[p].push(sc); }, { watch: { p, i: 'last' }, matchEnd: true, freq: [[sc, 1]] });
 }
 
 /**
@@ -333,6 +425,7 @@ function commit(leg, mutate, opts = {}) {
 }
 
 function afterCommit(leg, opts) {
+  if (opts.freq) { opts.freq.forEach(([sc, d]) => bumpFreq(sc, d)); renderQuick(); }
   save();
   updateGame();
   if (ui.sheet) fillSheet();
@@ -358,8 +451,9 @@ function undo() {
   const ns = leg.t[s].length, no = leg.t[o].length;
   if (ns + no === 0) { toast('Nog geen worpen in deze leg'); return; }
   const p = ns > no ? s : o;
-  leg.t[p].pop();
+  const removed = leg.t[p].pop();
   leg.co = null;
+  bumpFreq(removed, -1);
   save();
   updateGame();
 }
@@ -384,6 +478,7 @@ function updateGame() {
   const over = w.some((x) => x >= LEGS_TO_WIN);
 
   $('#legNo').textContent = 'Leg ' + m.legs.length;
+  renderQuick();
 
   for (const p of [0, 1]) {
     const card = $('#p' + p);
@@ -427,6 +522,9 @@ function updateGame() {
     const entry = $('#entry');
     entry.classList.remove('t0', 't1');
     entry.classList.add('t' + st.next);
+    const qk = $('#quick');
+    qk.classList.remove('t0', 't1');
+    qk.classList.add('t' + st.next);
     $('#entryLabel').textContent = m.teams[st.next];
   }
 
@@ -575,8 +673,9 @@ function submitEdit() {
   if (err) { toast(err); shake($('#editEntry')); return; }
   const { p, i, layer } = e;
   const leg = curLeg();
+  const old = leg.t[p][i];
   closeLayer(layer);
-  commit(leg, () => { leg.t[p][i] = sc; }, { watch: { p, i } });
+  commit(leg, () => { leg.t[p][i] = sc; }, { watch: { p, i }, freq: [[old, -1], [sc, 1]] });
 }
 
 /* Reset */
@@ -611,6 +710,7 @@ function renderSummary() {
     <div class="side t${p}">
       <div class="nm">${esc(m.teams[p])}</div>
       <div class="big">${w[p]}</div>
+      <div class="avg">Gem. <b>${fmtAvg(matchAvg(m, p))}</b></div>
       ${winner === p ? '<span class="badge">Winnaar</span>' : ''}
     </div>`;
 
@@ -624,20 +724,73 @@ function renderSummary() {
         <span class="n">${esc(m.teams[p])}</span>
         <span class="v">${st.rem[p]}</span>
         <span class="d">${legDarts(leg, st, p)}</span>
+        <span class="a">${fmtAvg(legAvg(leg, st, p))}</span>
       </div>`).join('');
     html += `
-      <div class="leg">
+      <button class="leg" data-action="legdetail" data-i="${i}">
         <div class="leg-h">
           <span class="ttl">Leg ${i + 1}<span>start: ${esc(m.teams[leg.starter])}</span></span>
-          <span class="num">Score</span>
+          <span class="num">Rest</span>
           <span class="num">Pijlen</span>
+          <span class="num">Gem.</span>
         </div>
         ${rows}
-      </div>`;
+        <div class="leg-more">Bekijk alle worpen ${ICON_CHEV}</div>
+      </button>`;
   });
 
   $('#sumScroll').innerHTML = html;
   $('#sumScroll').scrollTop = 0;
+}
+
+/* Gedetailleerd overzicht van een leg: alle worpen van beide ploegen (alleen lezen) */
+function legDetailHTML(i) {
+  const m = state.match;
+  const leg = m.legs[i];
+  const st = legState(leg);
+  const rounds = Math.max(st.log[0].length, st.log[1].length);
+
+  const cells = (p, r) => {
+    const x = st.log[p][r];
+    if (!x) return '<span class="sc dim">-</span><span class="rs dim">-</span>';
+    const isCo = st.fin && st.fin.player === p && st.fin.idx === r;
+    const sc = x.bust ? `<s>${x.score}</s><small class="bust">Bust</small>` : String(x.score);
+    const rs = isCo
+      ? `0<small>${leg.co ? leg.co.darts : 3} ${leg.co && leg.co.darts === 1 ? 'pijl' : 'pijlen'}</small>`
+      : String(x.after);
+    return `<span class="sc${x.bust ? ' bust' : ''}${isCo ? ' co' : ''}">${sc}</span><span class="rs${isCo ? ' co' : ''}">${rs}</span>`;
+  };
+
+  let rows = '';
+  for (let r = 0; r < rounds; r++) {
+    rows += `<div class="d-row"><span class="idx">${r + 1}</span>${cells(0, r)}${cells(1, r)}</div>`;
+  }
+
+  const foot = `<div class="d-row d-foot"><span class="idx"></span>` +
+    [0, 1].map((p) => `<span class="sc t${p}">Gem. ${fmtAvg(legAvg(leg, st, p))}</span><span class="rs">${legDarts(leg, st, p)} <small>pijlen</small></span>`).join('') +
+    '</div>';
+
+  return `
+    <div class="sheet-h">
+      <b>Leg ${i + 1}</b>
+      <span class="muted">start: ${esc(m.teams[leg.starter])}</span>
+      <button class="icon-btn" data-action="closelayer" aria-label="Sluiten">${ICON_X}</button>
+    </div>
+    <div class="d-head">
+      <span></span>
+      <span class="t0">${esc(m.teams[0])}</span>
+      <span class="t1">${esc(m.teams[1])}</span>
+    </div>
+    <div class="d-head d-sub">
+      <span>#</span><span>Gegooid</span><span>Rest</span><span>Gegooid</span><span>Rest</span>
+    </div>
+    <div class="h-list d-list">${rows}</div>
+    ${foot}`;
+}
+
+function openLegDetail(i) {
+  if (!state.match || !state.match.legs[i]) return;
+  openLayer('legdetail', legDetailHTML(i));
 }
 
 /* ---------- Scherm aan houden tijdens de match ---------- */
@@ -676,6 +829,7 @@ document.addEventListener('click', (e) => {
       else press(inEdit ? ui.edit : main, a, b.dataset.k);
       break;
     }
+    case 'quick': submitScore(+b.dataset.s); break;
     case 'tostarter': toStarter(); break;
     case 'pickstarter': pickStarter(+b.dataset.p); break;
     case 'backsetup': backToSetup(); break;
@@ -685,6 +839,7 @@ document.addEventListener('click', (e) => {
     case 'newmatch': confirmReset(); break;
     case 'doreset': doReset(); break;
     case 'history': openHistory(+b.dataset.p); break;
+    case 'legdetail': openLegDetail(+b.dataset.i); break;
     case 'edit': openEdit(+b.dataset.p, +b.dataset.i); break;
     case 'closelayer': closeLayer(layer); break;
     case 'nextleg': nextLeg(); break;
