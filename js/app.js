@@ -165,6 +165,7 @@ const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 
 /* ---------- Opslag ---------- */
 const STORE_KEY = 'darts.match.v1';
+const LAST_TEAMS_KEY = 'darts.last-teams.v1';
 
 function loadState() {
   try {
@@ -238,6 +239,7 @@ function renderQuick() {
 
 const state = loadState();
 let teams = [];
+let previousTeams = null;
 const main = { val: '' };
 const ui = { sheet: null, edit: null, darts: null };
 let prevRem = [null, null];
@@ -276,6 +278,30 @@ async function loadTeams() {
   if (!teams.length) $('#setupNote').textContent = 'Geen ploegen gevonden in json/teams.json';
 }
 
+function loadPreviousTeams() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_TEAMS_KEY));
+    if (Array.isArray(saved) && saved.length === 2 &&
+        saved.every((team) => typeof team === 'string') &&
+        saved[0] !== saved[1] && saved.every((team) => teams.includes(team))) {
+      return saved;
+    }
+    if (saved !== null) localStorage.removeItem(LAST_TEAMS_KEY);
+  } catch (e) {
+    console.warn('Vorige ploegkeuze kon niet worden geladen', e);
+  }
+  return null;
+}
+
+function rememberTeams(teamPair) {
+  previousTeams = teamPair.slice();
+  try {
+    localStorage.setItem(LAST_TEAMS_KEY, JSON.stringify(previousTeams));
+  } catch (e) {
+    console.warn('Vorige ploegkeuze kon niet worden bewaard', e);
+  }
+}
+
 function optionsHTML(sel, other) {
   return '<option value="" disabled ' + (sel ? '' : 'selected') + '>Kies een ploeg</option>' +
     teams.map((t) =>
@@ -285,7 +311,8 @@ function optionsHTML(sel, other) {
 
 function refreshSelects() {
   const selA = $('#selA'), selB = $('#selB');
-  const a = selA.value, b = selB.value;
+  const a = selA.value || (previousTeams && previousTeams[0]) || '';
+  const b = selB.value || (previousTeams && previousTeams[1]) || '';
   selA.innerHTML = optionsHTML(a, b);
   selB.innerHTML = optionsHTML(b, a);
   selA.classList.toggle('has-value', !!selA.value);
@@ -343,6 +370,7 @@ function renderStarter() {
 function startMatch() {
   const d = state.draft;
   if (!d || (d.starter !== 0 && d.starter !== 1)) return;
+  rememberTeams(d.teams);
   state.match = { teams: d.teams.slice(), first: d.starter, legs: [newLeg(d.starter)] };
   state.draft = null;
   main.val = '';
@@ -738,6 +766,7 @@ function confirmReset() {
 
 function doReset() {
   closeAllLayers();
+  if (state.match) rememberTeams(state.match.teams);
   state.match = null;
   state.draft = null;
   $('#selA').value = '';
@@ -930,6 +959,7 @@ async function showUpdateNotice() {
 
 async function init() {
   await loadTeams();
+  previousTeams = loadPreviousTeams();
   const draftOk = state.draft && state.draft.teams.every((t) => teams.includes(t));
   if (state.match && (state.screen === 'game' || state.screen === 'summary')) show(state.screen);
   else if (state.screen === 'starter' && draftOk) show('starter');
