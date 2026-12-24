@@ -378,12 +378,42 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
 }
 
+function showScoreAnimation(player, score, checkout) {
+  const card = $('#p' + player);
+  const effect = $('.score-fx', card);
+  const animationId = Number(effect.dataset.animationId || 0) + 1;
+  effect.dataset.animationId = String(animationId);
+  effect.classList.remove('show', 'celebrate', 'no-score', 'checkout');
+  effect.textContent = '';
+
+  const label = document.createElement('span');
+  label.className = 'score-fx-label';
+  label.textContent = checkout ? 'Checkout' : score === 0 ? 'No Score' : String(score);
+  effect.appendChild(label);
+
+  if (checkout) {
+    effect.classList.add('checkout');
+  } else if (score === 180) {
+    effect.classList.add('celebrate');
+    for (let i = 0; i < 12; i++) effect.appendChild(document.createElement('i'));
+  } else if (score === 0) {
+    effect.classList.add('no-score');
+  }
+
+  card.classList.add('score-animating');
+  void effect.offsetWidth;
+  effect.classList.add('show');
+
+  setTimeout(() => {
+    if (effect.dataset.animationId !== String(animationId)) return;
+    effect.classList.remove('show', 'celebrate', 'no-score', 'checkout');
+    effect.textContent = '';
+    card.classList.remove('score-animating');
+  }, checkout ? 650 : score === 180 ? 1500 : 1150);
+}
+
 function submitMain() {
-  const leg = curLeg();
-  const st = legState(leg);
-  if (st.fin) return;
-  if (main.val === '') { shake($('#entry')); return; }
-  submitScore(parseInt(main.val, 10));
+  submitScore(main.val === '' ? 0 : parseInt(main.val, 10));
 }
 
 // Eén score invoeren (getypt of via een snelknop)
@@ -395,7 +425,9 @@ function submitScore(sc) {
   if (err) { toast(err); shake($('#entry')); return; }
   const p = st.next;
   setVal(main, '');
-  commit(leg, () => { leg.t[p].push(sc); }, { watch: { p, i: 'last' }, matchEnd: true, freq: [[sc, 1]] });
+  commit(leg, () => { leg.t[p].push(sc); }, {
+    watch: { p, i: 'last' }, matchEnd: true, freq: [[sc, 1]], animation: { player: p, score: sc }
+  });
 }
 
 /**
@@ -439,8 +471,12 @@ function afterCommit(leg, opts) {
   if (opts.freq) { opts.freq.forEach(([sc, d]) => bumpFreq(sc, d)); renderQuick(); }
   save();
   updateGame();
-  if (ui.sheet) fillSheet();
   const st = legState(leg);
+  if (opts.animation) {
+    const checkout = st.fin && st.fin.player === opts.animation.player;
+    showScoreAnimation(opts.animation.player, opts.animation.score, checkout);
+  }
+  if (ui.sheet) fillSheet();
 
   if (opts.watch) {
     const arr = st.log[opts.watch.p];
