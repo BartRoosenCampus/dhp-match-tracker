@@ -1,0 +1,49 @@
+{
+  "teams": [
+    { "name": "ASTmaplezantis", "players": [
+      "Sam Driesen", "Jeroen Vandevenne", "Maarten Anthoon", "Ricardo Rosa", "Giel Schoolmeesters",
+      "Maarten Schoolmeesters"
+    ] },
+    { "name": "DC Abri", "players": [
+      "Kim Hermans", "Philip Vereckt", "Andy Janssens", "Paul Vanwinkel", "Peter Bertels", "Stephen Van Kerkhoven",
+      "Stijn Peeters", "Dries Rens"
+    ] },
+    { "name": "DC De Twerrekers", "players": [
+      "Peter Boels", "Nick Berckenbosch", "Niels De Vry", "Volker Neckebroeck", "Patrick Verachten", "Wouter Stas",
+      "özker dervis", "Luca Labrie"
+    ] },
+    { "name": "DC Den Dikken Beer", "players": [
+      "Ward De Moor", "Junior Van Overbeke", "Wout Bleukx", "Tim De Bondt", "Charles Van Overbeke"
+    ] },
+    { "name": "DC The Hunters", "players": [
+      "Arne Verbinnen", "Koen Verbinnen", "Kris Wauters", "Jasper Verbinnen", "Jeroen Verbinnen", "Bart Verbinnen",
+      "Joris Vlayen"
+    ] },
+    { "name": "Den Hiejete Pijl 1", "players": [
+      "Kurt Coopmans", "Tony Meeus", "Cedric Stroobants", "Baziel Claessens", "Jonny Reyntiens", "Wouter Snoekx",
+      "Georges Moriaux", "Yves Savonet"
+    ] },
+    { "name": "Den Hiejete Pijl 2", "players": [
+      "Bart Roosen", "Peter Vanherwegen", "Wilfried De Temmerman", "Paul Roosen", "Bjorn Geuvens", "Manu Coosemans",
+      "Jeremy Hacour", "Thierry Desmedt"
+    ] },
+    { "name": "Den Travoo", "players": [
+      "Mario Van Damme", "Koen Massant", "Timmy Vleugels", "Koen Vanroelen", "Maarten Forceville"
+    ] },
+    { "name": "Den Travoo Pigeons", "players": [
+      "Emile Jacobs", "Gert Ponsaerts", "Edwin De Cuyper", "Dries Borgers", "Joren Demarsin", "Jasper Claesen",
+      "Benny Callenaere"
+    ] },
+    { "name": "Het Windmoleke", "players": [
+      "Filip Luijten", "Linus Willems", "Marnicq Willems", "Nick Luijten", "Geert Berghen", "Gunther Gilis"
+    ] },
+    { "name": "Het Windmoleke 2", "players": [
+      "Kenny Muls", "Stan Swinnen", "Thierry Hemeleers", "Erwin Rego", "Patrick Van Schaeybroeck", "Erik De landsheer",
+      "Kenny Vandenbemden", "Gerry Hoydonckx"
+    ] },
+    { "name": "The Hoekers", "players": [
+      "Yannick Mommen", "Jorn Lasker", "Bart Jacquemijn", "Senne Jacobs", "Kevin Ceusters", "Jim Coekaerts",
+      "Paulien Vankrunkelsven", "Maarten Pira"
+    ] }
+  ]
+}

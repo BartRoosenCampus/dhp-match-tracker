@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'darts-v6';
+const CACHE = 'darts-v7';
 const ASSETS = [
   './',
   'index.html',

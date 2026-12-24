@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Handleiding</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface2: #eef2f6;
+      --line: #cbd5e1;
+      --text: #172033;
+      --muted: #526174;
+      --accent: #0369a1;
+      --ok: #15803d;
+      --font: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 16px;
+      line-height: 1.65;
+    }
+
+    a { color: var(--accent); }
+
+    .page {
+      width: min(100% - 32px, 820px);
+      margin: 0 auto;
+      padding: 32px 0 64px;
+    }
+
+    header {
+      padding: 30px clamp(20px, 6vw, 48px);
+      margin-bottom: 28px;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: linear-gradient(135deg, #ffffff, #eaf1f7);
+    }
+
+    header p { margin: 8px 0 0; color: var(--muted); }
+    h1 { margin: 0; font-size: clamp(2rem, 7vw, 3rem); line-height: 1.15; }
+    h2 { margin: 0 0 8px; font-size: 1.4rem; line-height: 1.3; }
+
+    .step {
+      margin: 18px 0;
+      padding: clamp(20px, 5vw, 32px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--surface);
+    }
+
+    .step p { margin: 8px 0 0; }
+    .number { color: var(--accent); font-weight: 800; }
+
+    figure {
+      margin: 16px 0 0;
+      text-align: center;
+    }
+
+    figure img {
+      display: block;
+      width: min(100%, 300px);
+      max-height: 440px;
+      object-fit: contain;
+      margin: 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #ffffff;
+    }
+
+    figcaption { margin-top: 8px; color: var(--muted); font-size: .9rem; }
+
+    .note {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-left: 4px solid var(--ok);
+      border-radius: 8px;
+      background: var(--surface2);
+    }
+
+    footer { padding: 18px 4px 0; color: var(--muted); text-align: center; }
+
+    @media (min-width: 700px) {
+      .page { padding-top: 48px; }
+      .step { margin: 22px 0; }
+      .step { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; }
+      .step-copy { flex: 1 1 60%; min-width: 0; }
+      .step figure { flex: 0 1 30%; margin: 0; }
+      .step figure img { width: 100%; max-height: 300px; }
+    }
+
+    @media print {
+      @page { margin: 10mm; }
+
+      body { background: #ffffff; font-size: 10pt; line-height: 1.4; }
+      .page { width: 100%; padding: 0; }
+      header, .step { border-radius: 0; background: #ffffff; }
+      header { padding: 0 0 8px; margin-bottom: 8px; }
+      h1 { font-size: 22pt; }
+      h2 { font-size: 12pt; margin-bottom: 4px; }
+      .step {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 3mm;
+        margin: 0;
+        padding: 7px 0;
+        border-width: 1px 0 0;
+        break-inside: avoid;
+      }
+      .step-copy { flex: 1 1 63%; min-width: 0; }
+      .step p { margin-top: 4px; }
+      .note { margin-top: 6px; padding: 6px 8px; }
+      .step figure { flex: 0 1 30%; margin: 0; }
+      figure, figure img { break-inside: avoid; }
+      figure img { width: 100%; max-height: 60mm; border-radius: 0; }
+      figcaption { margin-top: 3px; font-size: 8pt; }
+      footer { padding-top: 8px; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>Handleiding</h1>
+      <p>Volg deze stappen om een match te starten, scores bij te houden en eventuele fouten te corrigeren.</p>
+    </header>
+
+    <section class="step">
+      <div class="step-copy">
+        <h2><span class="number">1.</span> Kies de ploegen</h2>
+        <p>Kies eerst de twee ploegen die tegen elkaar spelen. Druk daarna op <strong>Verder</strong>.</p>
+      </div>
+      <figure>
+        <img src="img/manual-01.png" alt="Scherm om de twee ploegen te kiezen">
+        <figcaption>Ploegen kiezen</figcaption>
+      </figure>
+    </section>
+
+    <section class="step">
+      <div class="step-copy">
+        <h2><span class="number">2.</span> Kies wie de match start</h2>
+        <p>Duid aan welke ploeg leg 1 mag beginnen. Druk vervolgens op <strong>Start match</strong>.</p>
+      </div>
+      <figure>
+        <img src="img/manual-02.png" alt="Scherm om te kiezen welke ploeg leg 1 start">
+        <figcaption>De startende ploeg kiezen</figcaption>
+      </figure>
+    </section>
+
+    <section class="step">
+      <div class="step-copy">
+        <h2><span class="number">3.</span> Voer de scores in</h2>
+        <p>Je ziet welke speler aan de beurt is aan de kleurmarkering op het spelersvak en aan het invoerveld. Voer de score van de beurt in met het numerieke toetsenbord en druk op het groene vinkje om te bevestigen.</p>
+        <p>Herhaal dit na elke beurt. De score wordt van het resterende totaal afgetrokken. De match is afgelopen zodra een speler 3 legs wint.</p>
+        <p><strong>Uitchecken:</strong> wanneer een speler uitcheckt, duid je indien nodig aan hoeveel pijlen nodig waren om op 0 te komen. Zo kan het correcte aantal pijlen achteraf worden geteld.</p>
+      </div>
+      <figure>
+        <img src="img/manual-04.png" alt="Spelscherm met de actieve speler en het score-invoerveld">
+        <figcaption>De actieve speler en het score-invoerveld</figcaption>
+      </figure>
+    </section>
+
+    <section class="step">
+      <div class="step-copy">
+        <h2><span class="number">4.</span> Een score ongedaan maken</h2>
+        <p>Heb je de verkeerde score ingevoerd? Druk dan op het pictogram <strong>Keer terug</strong> bovenaan het scherm. Daarmee verwijder je telkens één laatst ingevoerde score uit de huidige leg. Druk zo nodig meerdere keren om verder terug te gaan.</p>
+        <div class="note">Let op: elke druk op dit pictogram verwijdert opnieuw de meest recente score. Controleer dus goed hoe ver je terug wilt gaan.</div>
+      </div>
+      <figure>
+        <img src="img/manual-05.png" alt="Het pictogram om de laatst ingevoerde score ongedaan te maken">
+        <figcaption>Gebruik ‘Keer terug’ om stap voor stap scores te verwijderen</figcaption>
+      </figure>
+    </section>
+
+    <section class="step">
+      <div class="step-copy">
+        <h2><span class="number">5.</span> Een eerdere worp aanpassen</h2>
+        <p>Is een fout pas later opgemerkt en zijn er intussen al nieuwe scores ingevoerd? Gebruik dan <strong>Worpen</strong> bij de speler wiens score je wilt corrigeren. Er verschijnt een overzicht van de beurten en ingevoerde scores.</p>
+        <p>Pas de betreffende regel aan. De app rekent de resterende scores opnieuw uit op basis van de wijziging.</p>
+      </div>
+      <figure>
+        <img src="img/manual-06.png" alt="De knop Worpen bij een speler">
+        <figcaption>Open het worpenoverzicht bij de juiste speler</figcaption>
+      </figure>
+      <figure>
+        <img src="img/manual-07.png" alt="Overzicht van beurten en ingevoerde scores">
+        <figcaption>Pas de score van de juiste beurt aan</figcaption>
+      </figure>
+    </section>
+
+    <section class="step">
+      <div class="step-copy">
+        <h2><span class="number">6.</span> Snelknoppen gebruiken</h2>
+        <p>Tussen het numerieke toetsenbord en het scoreveld kunnen snelknoppen verschijnen. De app houdt bij welke scores gegooid worden en toont maximaal de vijf meest voorkomende scores. Bij het eerste gebruik zijn er nog geen snelknoppen; een score verschijnt nadat die minstens twee keer is ingevoerd.</p>
+        <p>Druk op een snelknop om die score meteen in te vullen.</p>
+      </div>
+      <figure>
+        <img src="img/manual-08.png" alt="Snelknoppen voor veel gegooide scores boven het toetsenbord">
+        <figcaption>Druk op een veel gegooide score om die snel in te voeren</figcaption>
+      </figure>
+    </section>
+
+    <section class="step">
+      <div class="step-copy">
+        <h2><span class="number">7.</span> De match resetten</h2>
+        <p>Met het resetpictogram bovenaan kun je de huidige match stoppen en opnieuw beginnen. Je krijgt eerst een bevestiging. Als je de reset bevestigt, worden alle scores van deze match verwijderd en keer je terug naar het kiezen van de ploegen.</p>
+        <div class="note">Een geresette match kan niet worden hersteld. De app bewaart geen historiek van gespeelde matches.</div>
+      </div>
+      <figure>
+        <img src="img/manual-09.png" alt="Het pictogram om de huidige match te resetten">
+        <figcaption>Het resetpictogram</figcaption>
+      </figure>
+    </section>
+
+    <section class="step">
+      <div class="step-copy">
+        <h2><span class="number">8.</span> Het matchoverzicht</h2>
+        <p>Wanneer een speler 3 legs heeft gewonnen, verschijnt het overzicht van de match. Per leg zie je de resterende score en het aantal gegooide pijlen van beide spelers. Je kunt ook de worpen van een leg bekijken.</p>
+      </div>
+      <figure>
+        <img src="img/manual-10.png" alt="Overzicht van de uitslag en statistieken van de match">
+        <figcaption>Het overzicht van de gespeelde match</figcaption>
+      </figure>
+    </section>
+
+    <footer>
+      <a href="index.html">Terug naar Darts Match</a>
+    </footer>
+  </main>
+</body>
+</html>
