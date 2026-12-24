@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'darts-v7';
+const CACHE = 'darts-v9';
 const ASSETS = [
   './',
   'index.html',
@@ -23,7 +23,16 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => {
+        const hadPreviousVersion = keys.some((k) => /^darts-v\d+$/.test(k) && k !== CACHE);
+        return Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+          .then(() => {
+            if (!hadPreviousVersion) return;
+            return caches.open(CACHE).then((cache) =>
+              cache.put(new URL('__update-notice__', self.registration.scope).href, new Response(CACHE))
+            );
+          });
+      })
       .then(() => self.clients.claim())
   );
 });

@@ -188,28 +188,39 @@ function save() {
 
 /* Meest gegooide scores, over alle matchen heen */
 const FREQ_KEY = 'darts.freq.v1';
+const SCORE_HISTORY_MAX = 20;
 const QUICK_MAX = 5;
 const QUICK_MIN_COUNT = 2;
 
 function loadFreq() {
   try {
     const f = JSON.parse(localStorage.getItem(FREQ_KEY));
-    if (f && typeof f === 'object' && !Array.isArray(f)) return f;
-  } catch (e) { /* negeren */ }
-  return {};
+    if (Array.isArray(f) && f.length <= SCORE_HISTORY_MAX &&
+        f.every((score) => Number.isInteger(score) && score >= 0 && score <= 180)) return f;
+    if (f !== null) localStorage.removeItem(FREQ_KEY);
+  } catch (e) {
+    try { localStorage.removeItem(FREQ_KEY); } catch (ignore) { /* negeren */ }
+  }
+  return [];
 }
-const freq = loadFreq();
+const scoreHistory = loadFreq();
 
 function bumpFreq(score, delta) {
-  const n = Math.max(0, (freq[score] || 0) + delta);
-  if (n) freq[score] = n; else delete freq[score];
-  try { localStorage.setItem(FREQ_KEY, JSON.stringify(freq)); } catch (e) { /* negeren */ }
+  if (delta > 0) {
+    scoreHistory.push(score);
+    if (scoreHistory.length > SCORE_HISTORY_MAX) scoreHistory.shift();
+  } else if (delta < 0) {
+    const i = scoreHistory.lastIndexOf(score);
+    if (i !== -1) scoreHistory.splice(i, 1);
+  }
+  try { localStorage.setItem(FREQ_KEY, JSON.stringify(scoreHistory)); } catch (e) { /* negeren */ }
 }
 
 // Top 5 meest gegooide scores, van laag naar hoog zodat de knoppen op een vaste plek blijven
 function quickScores() {
-  return Object.keys(freq)
-    .map((k) => ({ s: +k, n: freq[k] }))
+  const counts = new Map();
+  for (const score of scoreHistory) counts.set(score, (counts.get(score) || 0) + 1);
+  return Array.from(counts, ([s, n]) => ({ s, n }))
     .filter((x) => x.n >= QUICK_MIN_COUNT && !checkScore(x.s))
     .sort((a, b) => b.n - a.n || b.s - a.s)
     .slice(0, QUICK_MAX)
@@ -866,6 +877,21 @@ $('#selA').addEventListener('change', refreshSelects);
 $('#selB').addEventListener('change', refreshSelects);
 
 /* ---------- Start ---------- */
+async function showUpdateNotice() {
+  if (!('caches' in window)) return;
+  try {
+    const cacheName = (await caches.keys()).find((name) => /^darts-v\d+$/.test(name));
+    if (!cacheName) return;
+    const cache = await caches.open(cacheName);
+    const noticeUrl = new URL('__update-notice__', document.baseURI).href;
+    if (!await cache.match(noticeUrl)) return;
+    await cache.delete(noticeUrl);
+    toast(`App bijgewerkt naar versie ${cacheName.slice('darts-'.length)}.`);
+  } catch (e) {
+    console.warn('Updatebericht kon niet worden getoond', e);
+  }
+}
+
 async function init() {
   await loadTeams();
   const draftOk = state.draft && state.draft.teams.every((t) => teams.includes(t));
@@ -873,8 +899,20 @@ async function init() {
   else if (state.screen === 'starter' && draftOk) show('starter');
   else { state.match = null; state.draft = null; show('setup'); }
 
+  showUpdateNotice();
+
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* alleen via https of localhost */ });
+    const hadController = !!navigator.serviceWorker.controller;
+    if (hadController) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (navigator.serviceWorker.controller && main.val === '' && !ui.sheet && !ui.edit && !ui.darts) {
+          location.reload();
+        }
+      }, { once: true });
+    }
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((registration) => registration.update())
+      .catch((e) => console.warn('Service-workerupdate kon niet worden gecontroleerd', e));
   }
 }
 init();
